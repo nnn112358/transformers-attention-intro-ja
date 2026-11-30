@@ -1,0 +1,1571 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Transformerとアテンション機構の理解：応用数学者のための入門</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&family=Noto+Serif+JP:wght@500;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+
+  <script>
+    window.MathJax = {
+      tex: {
+        inlineMath: [['$', '$'], ['\\(', '\\)']],
+        displayMath: [['$$', '$$'], ['\\[', '\\]']],
+        tags: 'ams',
+        processEscapes: true,
+        macros: {
+          NN: "\\mathbb{N}",
+          RR: "\\mathbb{R}",
+          CC: "\\mathbb{C}",
+          ZZ: "\\mathbb{Z}",
+          T: "\\mathsf{T}",
+          diag: "\\operatorname{diag}",
+          Nh: "N_{\\mathrm{heads}}",
+          dhead: "d_{\\mathrm{head}}",
+          llbracket: "\\mathopen{\\unicode{x27E6}}",
+          rrbracket: "\\mathclose{\\unicode{x27E7}}",
+          coloneq: "\\mathrel{:=}"
+        }
+      },
+      options: {
+        skipHtmlTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code']
+      }
+    };
+  </script>
+  <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --surface-alt: #f1f5f9;
+      --text: #1e293b;
+      --text-muted: #475569;
+      --text-subtle: #64748b;
+      --border: #e2e8f0;
+      --accent: #1d4ed8;
+      --accent-soft: #eff6ff;
+      --accent-border: #93c5fd;
+      --callout-bg: #f8fafc;
+      --callout-border: #3b82f6;
+      --table-header: #f1f5f9;
+      --shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 4px 16px rgba(15, 23, 42, 0.04);
+      --radius: 10px;
+    }
+
+    [data-theme="dark"] {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --surface-alt: #273449;
+      --text: #e2e8f0;
+      --text-muted: #cbd5e1;
+      --text-subtle: #94a3b8;
+      --border: #334155;
+      --accent: #60a5fa;
+      --accent-soft: #172554;
+      --accent-border: #1d4ed8;
+      --callout-bg: #172033;
+      --callout-border: #60a5fa;
+      --table-header: #273449;
+      --shadow: 0 1px 3px rgba(0, 0, 0, 0.35), 0 6px 20px rgba(0, 0, 0, 0.25);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      font-size: 16px;
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Noto Sans JP", "Hiragino Kaku Gothic ProN", "Yu Gothic", -apple-system, BlinkMacSystemFont, sans-serif;
+      line-height: 1.85;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Top utility bar */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: color-mix(in srgb, var(--surface) 88%, transparent);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .topbar-inner {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 0.65rem 1.25rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+    }
+
+    .topbar-brand {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      min-width: 0;
+    }
+
+    .arxiv-badge {
+      display: inline-block;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 0.78rem;
+      font-weight: 500;
+      padding: 0.18rem 0.55rem;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      border: 1px solid var(--accent-border);
+      white-space: nowrap;
+      text-decoration: none;
+    }
+
+    .topbar-title {
+      font-size: 0.9rem;
+      font-weight: 500;
+      color: var(--text-muted);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .theme-btn {
+      background: var(--surface-alt);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.35rem 0.75rem;
+      font-size: 0.82rem;
+      font-family: inherit;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .theme-btn:hover {
+      border-color: var(--accent);
+    }
+
+    /* Layout */
+    .layout {
+      max-width: 1280px;
+      margin: 2rem auto 4rem;
+      padding: 0 1.25rem;
+      display: grid;
+      grid-template-columns: 250px minmax(0, 1fr);
+      gap: 2.25rem;
+      align-items: start;
+    }
+
+    /* Sidebar TOC */
+    .toc {
+      position: sticky;
+      top: 4.5rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.15rem 1.1rem;
+      box-shadow: var(--shadow);
+      max-height: calc(100vh - 6rem);
+      overflow-y: auto;
+      font-size: 0.85rem;
+    }
+
+    .toc-title {
+      font-weight: 700;
+      font-size: 0.82rem;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--text-subtle);
+      margin: 0 0 0.75rem;
+      padding-bottom: 0.5rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .toc ul {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    .toc li {
+      margin: 0.25rem 0;
+    }
+
+    .toc a {
+      display: block;
+      padding: 0.22rem 0.45rem;
+      border-radius: 6px;
+      color: var(--text-muted);
+      text-decoration: none;
+      line-height: 1.45;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+
+    .toc a:hover {
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    .toc .toc-sub {
+      padding-left: 0.9rem;
+      font-size: 0.81rem;
+    }
+
+    .toc .toc-sub2 {
+      padding-left: 1.6rem;
+      font-size: 0.78rem;
+    }
+
+    /* Main paper card */
+    .paper {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 2.75rem 3.25rem 3.5rem;
+      box-shadow: var(--shadow);
+      min-width: 0;
+    }
+
+    /* Header */
+    .paper-header {
+      text-align: center;
+      padding-bottom: 1.75rem;
+      border-bottom: 2px solid var(--border);
+      margin-bottom: 2rem;
+    }
+
+    .paper-title {
+      font-family: "Noto Serif JP", "Hiragino Mincho ProN", "Yu Mincho", serif;
+      font-size: 1.95rem;
+      line-height: 1.4;
+      font-weight: 700;
+      margin: 0 0 0.65rem;
+      color: var(--text);
+    }
+
+    .paper-subtitle {
+      font-size: 0.98rem;
+      color: var(--text-subtle);
+      margin: 0 0 1.25rem;
+      font-style: italic;
+    }
+
+    .author-block {
+      font-size: 0.96rem;
+      color: var(--text);
+      line-height: 1.65;
+    }
+
+    .author-name {
+      font-weight: 700;
+      font-size: 1.05rem;
+    }
+
+    .author-affil {
+      color: var(--text-muted);
+      font-size: 0.9rem;
+    }
+
+    .author-email a {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 0.85rem;
+      color: var(--accent);
+      text-decoration: none;
+    }
+
+    .author-email a:hover {
+      text-decoration: underline;
+    }
+
+    /* Abstract */
+    .abstract {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1.35rem 1.6rem;
+      margin-bottom: 2.25rem;
+    }
+
+    .abstract-title {
+      font-family: "Noto Serif JP", serif;
+      font-size: 1rem;
+      font-weight: 700;
+      margin: 0 0 0.6rem;
+      color: var(--text);
+      text-align: center;
+      letter-spacing: 0.12em;
+    }
+
+    .abstract p {
+      margin: 0;
+      font-size: 0.94rem;
+      line-height: 1.8;
+      color: var(--text-muted);
+    }
+
+    /* Headings */
+    h2 {
+      font-family: "Noto Serif JP", serif;
+      font-size: 1.42rem;
+      font-weight: 700;
+      margin: 2.6rem 0 1rem;
+      padding-bottom: 0.4rem;
+      border-bottom: 1.5px solid var(--border);
+      scroll-margin-top: 4.5rem;
+    }
+
+    h3 {
+      font-family: "Noto Serif JP", serif;
+      font-size: 1.18rem;
+      font-weight: 700;
+      margin: 2rem 0 0.8rem;
+      scroll-margin-top: 4.5rem;
+    }
+
+    h4 {
+      font-size: 1.04rem;
+      font-weight: 700;
+      margin: 1.5rem 0 0.6rem;
+      scroll-margin-top: 4.5rem;
+      color: var(--text);
+    }
+
+    p {
+      margin: 0 0 1.05rem;
+      text-align: justify;
+    }
+
+    a {
+      color: var(--accent);
+      text-decoration: none;
+    }
+
+    a:hover {
+      text-decoration: underline;
+    }
+
+    .cite {
+      font-size: 0.92em;
+      white-space: nowrap;
+    }
+
+    /* Callout boxes (tcolorbox equivalent) */
+    .callout {
+      background: var(--callout-bg);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--callout-border);
+      border-radius: 8px;
+      padding: 1.15rem 1.4rem;
+      margin: 1.5rem 0;
+    }
+
+    .callout-label {
+      font-weight: 700;
+      color: var(--accent);
+      margin-bottom: 0.35rem;
+      display: block;
+    }
+
+    .callout p:last-child {
+      margin-bottom: 0;
+    }
+
+    /* Figures */
+    figure {
+      margin: 1.85rem 0;
+      padding: 1rem 1rem 0.9rem;
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      text-align: center;
+    }
+
+    .callout figure {
+      margin: 1rem 0 0.25rem;
+      background: #ffffff;
+    }
+
+    figure img {
+      max-width: 100%;
+      height: auto;
+      display: block;
+      margin: 0 auto;
+      cursor: zoom-in;
+    }
+
+    figure img.narrow {
+      max-width: 82%;
+    }
+
+    figcaption {
+      margin-top: 0.85rem;
+      font-size: 0.88rem;
+      line-height: 1.65;
+      color: #334155;
+      text-align: left;
+      padding: 0 0.35rem;
+    }
+
+    figcaption strong {
+      color: #0f172a;
+    }
+
+    /* Lists */
+    ol.component-list {
+      padding-left: 1.35rem;
+      margin: 1rem 0 1.25rem;
+    }
+
+    ol.component-list li {
+      margin-bottom: 0.95rem;
+    }
+
+    ol.component-list li strong.item-title {
+      display: block;
+      margin-bottom: 0.2rem;
+      color: var(--text);
+    }
+
+    /* Math overflow scrolling on narrow screens */
+    .math-display {
+      overflow-x: auto;
+      overflow-y: hidden;
+      padding: 0.25rem 0;
+      margin: 0.85rem 0;
+    }
+
+    /* Tables */
+    .table-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1.5rem;
+      margin: 1.8rem 0;
+      align-items: start;
+    }
+
+    .table-card {
+      margin: 1.8rem 0;
+      overflow-x: auto;
+    }
+
+    .table-grid .table-card {
+      margin: 0;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.9rem;
+      background: var(--surface);
+    }
+
+    th, td {
+      border: 1px solid var(--border);
+      padding: 0.55rem 0.75rem;
+      text-align: left;
+      vertical-align: middle;
+    }
+
+    th {
+      background: var(--table-header);
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    td.num, th.num {
+      text-align: center;
+    }
+
+    .table-caption {
+      margin-top: 0.65rem;
+      font-size: 0.87rem;
+      line-height: 1.65;
+      color: var(--text-muted);
+    }
+
+    /* References */
+    .ref-list {
+      list-style: none;
+      padding: 0;
+      margin: 1rem 0 0;
+      font-size: 0.89rem;
+      line-height: 1.7;
+    }
+
+    .ref-list li {
+      display: grid;
+      grid-template-columns: 5.2rem minmax(0, 1fr);
+      gap: 0.6rem;
+      margin-bottom: 0.7rem;
+      scroll-margin-top: 4.5rem;
+    }
+
+    .ref-tag {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 0.82rem;
+      font-weight: 500;
+      color: var(--accent);
+    }
+
+    .ref-title {
+      font-style: italic;
+    }
+
+    /* Lightbox modal */
+    .lightbox {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: rgba(15, 23, 42, 0.82);
+      padding: 2rem;
+      align-items: center;
+      justify-content: center;
+      cursor: zoom-out;
+    }
+
+    .lightbox.open {
+      display: flex;
+    }
+
+    .lightbox img {
+      max-width: 95vw;
+      max-height: 92vh;
+      background: #ffffff;
+      border-radius: 8px;
+      padding: 1rem;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+    }
+
+    /* Footer */
+    .paper-footer {
+      margin-top: 3rem;
+      padding-top: 1.25rem;
+      border-top: 1px solid var(--border);
+      font-size: 0.82rem;
+      color: var(--text-subtle);
+      text-align: center;
+    }
+
+    /* Responsive */
+    @media (max-width: 1024px) {
+      .layout {
+        grid-template-columns: 1fr;
+        gap: 1.25rem;
+      }
+
+      .toc {
+        position: static;
+        max-height: none;
+      }
+
+      .paper {
+        padding: 2rem 1.75rem 2.5rem;
+      }
+
+      .table-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 640px) {
+      .paper {
+        padding: 1.4rem 1.1rem 2rem;
+      }
+
+      .paper-title {
+        font-size: 1.45rem;
+      }
+
+      figure img.narrow {
+        max-width: 100%;
+      }
+
+      .ref-list li {
+        grid-template-columns: 1fr;
+        gap: 0.15rem;
+      }
+    }
+
+    @media print {
+      .topbar, .toc, .lightbox {
+        display: none !important;
+      }
+      .layout {
+        display: block;
+        margin: 0;
+        padding: 0;
+      }
+      .paper {
+        border: none;
+        box-shadow: none;
+        padding: 0;
+      }
+      body {
+        background: #ffffff;
+        color: #000000;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="topbar-brand">
+        <a class="arxiv-badge" href="https://arxiv.org/abs/2604.00965" target="_blank" rel="noopener">arXiv:2604.00965v1</a>
+        <span class="topbar-title">Transformerとアテンション機構の理解：応用数学者のための入門</span>
+      </div>
+      <button class="theme-btn" id="themeToggle" type="button" aria-label="テーマ切替">ダークモード</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <nav class="toc" aria-label="目次">
+      <div class="toc-title">目次</div>
+      <ul>
+        <li><a href="#abstract">概要（Abstract）</a></li>
+        <li><a href="#sec-intro">1. はじめに</a></li>
+        <li>
+          <a href="#sec-attention">2. アテンション機構</a>
+          <ul>
+            <li class="toc-sub"><a href="#sec-general-attention">2.1 一般的なアテンション機構</a></li>
+            <li class="toc-sub"><a href="#sec-mha">2.2 マルチヘッド・アテンション</a></li>
+          </ul>
+        </li>
+        <li>
+          <a href="#sec-transformer">3. Transformerアーキテクチャ</a>
+          <ul>
+            <li class="toc-sub"><a href="#sec-enc-dec">3.1 エンコーダ、デコーダとTransformer</a></li>
+            <li class="toc-sub2"><a href="#sec-encoder-layers">3.1.1 エンコーダ層</a></li>
+            <li class="toc-sub"><a href="#sec-decoder-layers">3.2 デコーダ層、マスク付き・クロスアテンション</a></li>
+            <li class="toc-sub"><a href="#sec-variants">3.3 Transformerとその派生モデル</a></li>
+          </ul>
+        </li>
+        <li>
+          <a href="#sec-kv-cache">4. KVキャッシング、圧縮、最適化</a>
+          <ul>
+            <li class="toc-sub"><a href="#sec-gqa">4.1 グループ化クエリアテンション（GQA）</a></li>
+            <li class="toc-sub"><a href="#sec-mla">4.2 潜在アテンション（MLA）</a></li>
+          </ul>
+        </li>
+        <li><a href="#sec-ack">5. 謝辞</a></li>
+        <li><a href="#sec-refs">参考文献</a></li>
+      </ul>
+    </nav>
+
+    <main class="paper">
+      <div class="paper-header">
+        <h1 class="paper-title">Transformerとアテンション機構の理解：<br />応用数学者のための入門</h1>
+        <p class="paper-subtitle">Understanding Transformers and Attention Mechanisms: An Introduction for Applied Mathematicians</p>
+        <div class="author-block">
+          <div class="author-name">Michel Fabrice Serret</div>
+          <div class="author-affil">Center for Scientific Computing, Theory and Data, Paul Scherrer Institute, Switzerland.</div>
+          <div class="author-email"><a href="mailto:michel.serret@psi.ch">michel.serret@psi.ch</a></div>
+        </div>
+      </div>
+
+      <section class="abstract" id="abstract">
+        <h2 class="abstract-title" style="border:none; margin:0 0 0.6rem; padding:0;">概要</h2>
+        <p>
+          本稿は、Transformerアーキテクチャに基づく現代の言語モデルで用いられているアテンション機構（attention mechanism）について簡潔に解説する入門資料である。まず、テキストがどのようにベクトルとして符号化され、アテンション機構がそれらのベクトルを処理して意味情報を符号化するかを具体例とともに説明する。次に、マルチヘッド・アテンション（Multi-Headed Attention）を定式化し、Transformerアーキテクチャの構築方法およびそのいくつかの派生モデルを概観する。最後に、アテンションの計算コストおよびメモリコストを削減するための現代的な手法として、KVキャッシング（KV caching）、グループ化クエリアテンション（Grouped Query Attention）、および潜在アテンション（Latent Attention）を紹介する。本資料は応用数学コミュニティを対象としており、IPAM研究協力ワークショップ<em>「Randomized Numerical Linear Algebra (RNLA)」</em>におけるプロジェクト<strong>「Randomization in Transformer models」</strong>の導入講義資料として執筆されたものである。
+        </p>
+      </section>
+
+      <!-- Section 1 -->
+      <section id="sec-intro">
+        <h2>1. はじめに</h2>
+
+        <figure id="fig-tokenization">
+          <img src="images/tokenize.svg" alt="最大2文字単位での文字トークン化の例" />
+          <figcaption><strong>図 1:</strong> 最大2文字からなる文字トークン化（character tokenization）の例。</figcaption>
+        </figure>
+
+        <p>
+          アテンション機構に基づく現代の自然言語処理（Natural Language Processing, NLP）手法では、テキスト情報は文字列としてではなく、<strong>ベクトルの列（sequence of vectors）</strong>として処理される。このようなベクトル列を構築するため、テキストは<strong>トークン（token）</strong>と呼ばれる連続する部分文字列に分割される（その一例を<a href="#fig-tokenization">図 1</a>に示す）。モデルが使用するトークン全体の集合は<strong>語彙（vocabulary）</strong>と呼ばれ、その選択は極めて重要である。語彙は、モデルが対象とする自然言語処理タスクを達成するうえで十分な意味情報をテキストから符号化できるものでなければならない。たとえば、テキストの次のトークンを予測するタスクでは、文全体を2クラスに分類するタスクよりも細かいトークン化が必要となる場合がある。一方で、文に含まれる情報が希薄化するのを防ぎ、メモリコストや計算コストの不必要な増大を避けるため、語彙サイズはできる限り小さく抑える必要もある。
+        </p>
+
+        <p>
+          トークン化の手順は言語によって異なり、多くの場合その言語自体の構造に基づいている。理想的には、固有の意味をもつ最小の文字列集合、すなわち言語学において「形態素（morpheme）」の集合として定義されるものを符号化することが望ましい。次に、テキストをトークンの列に分解したのち、ベクトル化（vectorization）の手順が必要となる。以下では一般性を失うことなく、トークンを単語とみなして議論を進める。
+        </p>
+
+        <p>
+          ここで、$N_T$ 個の互いに異なるトークンからなる順序付き集合 $T = (T_i)_{1 \le i \le N_T}$ を語彙とすると、テキストは各トークンのインデックス（添字）を介して $T$ の要素列として表現できる。テキストに対応づけられたこのインデックス列を<strong>トークン化（tokenization）</strong>と呼ぶ。
+        </p>
+
+        <p>
+          語彙が与えられると、<strong>埋め込み（embedding）</strong>ステップにより、学習済みの線形写像を用いてトークンを低次元空間に表現することができる。各トークンがベクトルとして表現されるため、これはベクトル化とも呼ばれる。一般にこの埋め込みは行列 $E \in \RR^{N_T \times d}$ として与えられ、埋め込み次元 $d \in \NN^*$ に対して、語彙中の $i$ 番目のトークン $T_i$ の $d$ 次元ベクトル表現は<a href="#fig-tok-embd">図 2</a>に示すように $E$ の第 $i$ 行ベクトル $E_i$ として得られる。これらの埋め込み行列は、事前学習済み（pretrained）のものや特殊な手法で得られたものを言語モデルの用途に合わせてファインチューニング（fine-tuning）して用いることもできるが、現代の大規模言語モデル（Large Language Models, LLMs）の多くでは、モデルの重みの一部として一から学習される。
+        </p>
+
+        <p>
+          実際に扱われる行列の規模感をつかむために例を挙げると、Llama 3 70B の語彙サイズは約 $128\text{k}$、埋め込み次元は $8192$ であり、Gemma 3 27B の語彙サイズは約 $262\text{k}$、埋め込み次元は $5376$ である。なお、これらはいずれも比較的小規模なオープンソースモデルであることに留意されたい。
+        </p>
+
+        <figure id="fig-tok-embd">
+          <img class="narrow" src="images/example_tokenization.svg" alt="「the lazy dog」に対する単語ベース・トークナイザの文埋め込みの例" />
+          <figcaption><strong>図 2:</strong> フレーズ「the lazy dog」に対する単語ベースのトークナイザによる文埋め込み（sentence embedding）の例。</figcaption>
+        </figure>
+
+        <p>
+          さらに、トークン埋め込みベクトルの列に含まれる意味情報をより豊かにするため、位置埋め込み（positional embedding）や特徴埋め込み（たとえば、そのトークンが属する文の埋め込みなど）が適用される場合がある。DeBERTa <a class="cite" href="#ref-heDeBERTaDecodingenhancedBERT2021">[He+21]</a> や DeepSeek-V2 <a class="cite" href="#ref-deepseek-aiDeepSeekV2StrongEconomical2024">[Dee+24]</a> のような一部のモデルでは、位置符号化（positional encoding）とトークン埋め込みが、連結（concatenation）またはアーキテクチャ設計によって別々に扱われる。
+        </p>
+      </section>
+
+      <!-- Section 2 -->
+      <section id="sec-attention">
+        <h2>2. アテンション機構</h2>
+
+        <figure id="fig-attn-meca">
+          <img src="images/example_llm.svg" alt="図2のトークン化例から得られた埋め込みに対するアテンション層の具体例" />
+          <figcaption><strong>図 3:</strong> <a href="#fig-tok-embd">図 2</a>のトークン化例から得られた埋め込みに対するアテンション層の例。なお、この例では簡単のため線形カーネル、すなわち任意の $x \in \RR$ に対して $f_\kappa(x) = x$ を用いている。</figcaption>
+        </figure>
+
+        <p>
+          Transformerアーキテクチャ <a class="cite" href="#ref-vaswaniAttentionAllYou2017">[Vas+17]</a> の基本構成要素であるアテンション機構は、データベースに類似した構造を通じてトークン間の意味情報を符号化することを可能にする <a class="cite" href="#ref-zhangDiveDeepLearning2024">[Zha+24]</a>。実際、データベースとは（キー, バリュー）の組 $(k, v)$ の集合とみなすことができ、クエリ $q$ をデータベースに問い合わせると、そのクエリと一致するキー $q = k$ をもつ組のバリュー $v$ が返される。
+        </p>
+
+        <p>
+          これと同様に、<a href="#fig-tok-embd">図 2</a>のようにして得られる $d_{\text{in}}$ 次元の埋め込みトークン $N_{KV}$ 個からなる行列を $X \in \RR^{N_{KV} \times d_{\text{in}}}$ とする。<a href="#fig-attn-meca">図 3</a>に示すように、いずれかのトークンに対応する入力ベクトル $x \in X$ が与えられたとき、その出力は、データベース内の各トークン $x' \in X$ に紐づく「バリュー（value）」埋め込みの線形結合として与えられる。ここで各バリューにかかる重みは、$x$ の「クエリ（query）」埋め込み $q$ と $x'$ の「キー（key）」埋め込み $k'$ とを関連づける類似度指標によって決定される。
+        </p>
+
+        <p>
+          次節で見るように、現代の言語モデルでは、アテンション機構は文献で<strong>層（layer）</strong>と呼ばれるモジュールとして用いられ、他の種類の層と交互に積み重ねられることで言語モデル全体が構築される。まずは、単一のアテンション「層」の基本的な仕組みをより形式的に記述しよう。
+        </p>
+
+        <h3 id="sec-general-attention">2.1 一般的なアテンション機構</h3>
+
+        <p>
+          $N_Q \in \NN^*$ 個の入力クエリベクトルからなる行列 $X^Q \in \RR^{N_Q \times d_{\text{in}}^Q}$、および $N_{KV} \in \NN^*$ 個の入力キー・バリューベクトルからなる行列 $X^K \in \RR^{N_{KV} \times d_{\text{in}}^K}$ と $X^V \in \RR^{N_{KV} \times d_{\text{in}}^V}$ を考える。ここで $d_{\text{in}}^Q, d_{\text{in}}^K, d_{\text{in}}^V \in \NN^*$ はそれぞれのベクトルの次元である。以下では、ほとんどの場合においてクエリ・キー・バリュー入力が同じ埋め込みに由来するため、簡単のため $d_{\text{in}}^Q = d_{\text{in}}^K = d_{\text{in}}^V = d_{\text{in}}$ とおく。
+        </p>
+
+        <div class="callout">
+          <span class="callout-label">例：</span>
+          <p>
+            ChatGPT との対話の文脈では、行列 $Q$ の各行で与えられる $N_Q$ 個のクエリベクトルはモデルに投げかけられた直近の質問に含まれる $N_Q$ 個のトークンに対応し、行列 $K$ の各行に符号化された $N_{KV}$ 個のキーベクトルおよび行列 $V$ の各行に符号化されたバリューベクトルは対話全体に含まれるすべてのトークンに対応する。一般には同一トークンに対してキーベクトルとバリューベクトルが異なる情報源から埋め込まれることも可能であるが、対話の文脈では、それらは同一の入力ベクトル、すなわち<a href="#fig-tok-embd">図 2</a>における対応トークンの埋め込み $X$ に相当する。
+          </p>
+        </div>
+
+        <p>
+          さらに、一般にキー入力とバリュー入力は同一の「対象」に対する2種類の埋め込みに対応するため共有されることが多いのに対し、クエリは別の対象に対応することもある。後述するオリジナルTransformerのデコーダ内のクロスアテンション（cross-attention）モジュールで見るように、キーとバリューのベクトルはある言語の入力文のトークンに対応し、クエリベクトルは別言語へ翻訳されつつある予測トークンに対応する。一方、ChatGPT のような GPT モデルでは、アテンション機構への入力はすべて同一の情報源に由来する。クエリベクトルとキー・バリューベクトルの唯一の違いは、対話履歴のキー・バリューベクトルを保存しておけば、新しい質問がモデルに与えられた際にその質問由来の新しいクエリベクトルのみを計算すればよいという点にある。これは<strong>ストリーミングアテンション（streaming attention）</strong>として知られている <a class="cite" href="#ref-hanStreamingAttentionApproximation2025">[Han+25]</a>。
+        </p>
+
+        <p>
+          アテンション機構の最初のステップは、クエリ・キー・バリューの各入力ベクトルに線形変換を適用して埋め込みを構築することである。対応するモデルの重み行列を $W^Q \in \RR^{d_{\text{in}}^Q \times d_{QK}}$、$W^K \in \RR^{d_{\text{in}}^K \times d_{QK}}$、および $W^V \in \RR^{d_{\text{in}}^V \times d_{\text{out}}}$ と表記する。ここで $d_{QK}$ はクエリ埋め込みとキー埋め込みに共通の次元、$d_V$ はバリュー埋め込みの次元である。理論上これらの次元は異なっていてもよいが、実務上は等しく設定されることが多い。対応するクエリ行列、キー行列、バリュー行列を次のように定義する。
+        </p>
+
+        <div class="math-display">
+          \[
+            Q = X^Q W^Q \in \RR^{N_Q \times d_{QK}}, \quad K = X^K W^K \in \RR^{N_{KV} \times d_{QK}}, \quad V = X^V W^V \in \RR^{N_{KV} \times d_V}.
+          \]
+        </div>
+
+        <p>
+          類似度指標は通常、カーネル関数 $\kappa : \RR^{d_{QK}} \times \RR^{d_{QK}} \to \RR$ の形で与えられ、これにより $N_Q$ 個のクエリと $N_{KV}$ 個のキー・バリューの各添字対 $(i, j) \in \llbracket 1, N_Q \rrbracket \times \llbracket 1, N_{KV} \rrbracket$ に対する<strong>アテンションスコア（attention scores）</strong>が得られる：
+        </p>
+
+        <div class="math-display">
+          \[
+            A = \Big( \kappa(Q[i,:], K[j,:]) \Big)_{\substack{1 \le i \le N_Q \\ 1 \le j \le N_{KV}}} \in \RR^{N_Q \times N_{KV}},
+          \]
+        </div>
+
+        <p>
+          ここで、行列 $B$ の第 $i$ 行ベクトルを $B[i,:]$ と表記している。なお、カーネルは多くの場合、ある関数 $f_\kappa : \RR \to \RR$ を用いて
+        </p>
+
+        <div class="math-display">
+          \[
+            \kappa(v, w) = f_\kappa\left(\langle v, w \rangle\right)
+          \]
+        </div>
+
+        <p>
+          の形をとり、本稿全体を通して式を簡潔にするためにこの記法を用いる。さらに、行列 $M$ の各成分に対して $f_\kappa$ を要素ごとに適用した結果を $f_\kappa(M)$ と表す。
+        </p>
+
+        <p>
+          与えられたクエリに対してキー・バリュー入力の集合上の確率分布を模倣したいため、正規化ステップが必要となる。正規化係数は対角行列 $Z \in \RR^{N_Q \times N_Q}$ の逆行列として得られ、その対角成分は $A$ の各行の和として定義される：
+        </p>
+
+        <div class="math-display">
+          \[
+            Z[i,i] = \sum_{1 \le j \le N_{KV}} \kappa\left(Q[i,:], K[j,:]\right), \quad \forall i \in \{1, \dots, N_Q\}.
+          \]
+        </div>
+
+        <p>
+          正規化されたアテンションスコア、すなわち積 $Z^{-1} A$ は、文献では<strong>アテンション重み（attention weights）</strong>と呼ばれる。アテンション機構の最終出力は次式で与えられる。
+        </p>
+
+        <div class="math-display">
+          \[
+            Y = Z^{-1} A V \in \RR^{N_Q \times d_{\text{out}}}.
+          \]
+        </div>
+
+        <p>
+          なお、アテンション機構の出力次元はバリューの次元に一致する（すなわち $d_{\text{out}} = d_V$）。
+        </p>
+
+        <div class="callout">
+          <span class="callout-label">補足（スケーリングされた指数カーネルとソフトマックス）：</span>
+          <p>
+            最も一般的なカーネルは、オリジナルのTransformer <a class="cite" href="#ref-vaswaniAttentionAllYou2017">[Vas+17]</a> で用いられたスケーリング付き指数カーネルであり、任意の $v, w \in \RR^{d_{QK}}$ に対して次式で与えられる：
+          </p>
+          <div class="math-display">
+            \[
+              \kappa(v, w) = \exp\left(\frac{\langle v, w \rangle}{\sqrt{d_{QK}}}\right).
+            \]
+          </div>
+          <p>
+            このスケーリングは、$v$ および $w$ の各成分が平均 $0$・分散 $1$ の独立同分布（i.i.d.）に従うとき、内積 $\langle v, w \rangle$ の分散が $d_{QK}$ となる事実に由来する。したがって、分母の $\sqrt{d_{QK}}$ は内積の分散が $1$ になるように再スケーリングする役割を果たす。行列 $Q, K$ が与えられたとき、アテンションスコアは
+          </p>
+          <div class="math-display">
+            \[
+              A = \exp\left(\frac{Q K^\T}{\sqrt{d_{QK}}}\right)
+            \]
+          </div>
+          <p>
+            として得られる（ただし指数関数は要素ごとに適用する）。このときアテンション重みは、クエリとキーの内積にソフトマックス関数（softmax function）$\sigma : \RR^N \to \RR^N$ を適用したものに等しい。ソフトマックス関数は
+          </p>
+          <div class="math-display">
+            \[
+              \sigma : x \in \RR^N \mapsto \frac{1}{\sum_{\ell=1}^N e^{x_\ell}}
+              \begin{pmatrix}
+                e^{x_1} & \dots & e^{x_N}
+              \end{pmatrix}^\T
+            \]
+          </div>
+          <p>
+            で定義されるため、任意の $i \in \{1, \dots, N_Q\}$ に対して次が成り立つ：
+          </p>
+          <div class="math-display">
+            \[
+              (Z^{-1} A)[i,:] = \sigma\left(\frac{Q[i,:] K^\T}{\sqrt{d_{QK}}}\right).
+            \]
+          </div>
+        </div>
+
+        <h3 id="sec-mha">2.2 マルチヘッド・アテンション</h3>
+
+        <p>
+          アテンション機構がより多様な種類の意味情報に注目できるようにするため、同一の入力ベクトルに対して複数のアテンション・ヘッドを並列に適用することができる。これを実現する最も単純な方法は、すべてのヘッドが共通の出力次元 $\dhead$ をもつという制約（すなわち任意の $h \in \llbracket 1, \Nh \rrbracket$ に対して $W_h^V \in \RR^{d_{\text{in}}^V \times \dhead}$）のもとで、単一アテンション・ヘッドを複数並べることである。
+        </p>
+
+        <p>
+          アテンション・ヘッドの個数を $\Nh \in \NN^*$ とし、任意の $h \in \llbracket 1, \Nh \rrbracket$ に対して、第 $h$ ヘッドに対応するクエリ、キー、バリューの埋め込み行列をそれぞれ $W_h^Q, W_h^K, W_h^V$ と表記する。各ヘッド $h \in \llbracket 1, \Nh \rrbracket$ におけるアテンションスコアは次のように得られる：
+        </p>
+
+        <div class="math-display">
+          \[
+            A_h = \Big( \kappa\left(Q_h[i,:], K_h[j,:]\right) \Big)_{\substack{1 \le i \le N_Q \\ 1 \le j \le N_{KV}}} = f_\kappa(Q_h K_h^\T),
+          \]
+        </div>
+
+        <p>
+          ここで $Q_h = X^Q W_h^Q \in \RR^{N_Q \times d_{QK}}$、$K_h = X^K W_h^K \in \RR^{N_{KV} \times d_{QK}}$ であり、$f_\kappa$ は要素ごとに適用される。なお、一般に各ヘッド $h$ において $d_{QK} = \dhead$ である。同様に、
+        </p>
+
+        <div class="math-display">
+          \[
+            V_h = X^V W_h^V, \quad Z_h = \diag\left(\sum_{1 \le j \le N_{KV}} \kappa\left(Q_h[i,:], K_h[j,:]\right)\right)_{1 \le i \le N_Q}
+          \]
+        </div>
+
+        <p>
+          とおくと、各アテンション・ヘッドの出力は
+        </p>
+
+        <div class="math-display">
+          \[
+            Y_h = Z_h^{-1} A_h V_h \in \RR^{N_Q \times \dhead}
+          \]
+        </div>
+
+        <p>
+          として得られる。各ヘッドの出力が求まると、マルチヘッド・アテンション機構全体の出力は、学習される線形写像 $W^O \in \RR^{\Nh \dhead \times d_{\text{out}}}$ によって単一の出力 $Y \in \RR^{N_Q \times d_{\text{out}}}$ へと結合される：
+        </p>
+
+        <div class="math-display">
+          \[
+            Y = \operatorname{concat}_{\mathrm{col}}(Y_h)_{1 \le h \le \Nh} W^O,
+          \]
+        </div>
+
+        <p>
+          ここで $\operatorname{concat}_{\mathrm{col}}(Y_h)_{1 \le h \le \Nh} = \begin{pmatrix} Y_1 & \cdots & Y_{\Nh} \end{pmatrix} \in \RR^{N_Q \times \Nh \dhead}$ は列方向の連結を表す。
+        </p>
+      </section>
+
+      <!-- Section 3 -->
+      <section id="sec-transformer">
+        <h2>3. Transformerアーキテクチャ</h2>
+
+        <h3 id="sec-enc-dec">3.1 エンコーダ、デコーダ、およびTransformerアーキテクチャ</h3>
+
+        <p>
+          自然言語処理において、ある言語から別の言語への機械翻訳によく用いられる手法は<strong>エンコーダ・デコーダ（encoder-decoder）アーキテクチャ</strong>である。この方式では、まずエンコーダによって第1言語の入力文を中間状態へと符号化し、次にデコーダを用いてその中間状態を第2言語の対応する文へと変換する。
+        </p>
+
+        <figure id="fig-enc-dec">
+          <img src="images/encoderdecoder.svg" alt="エンコーダ・デコーダモデルの概念図" />
+          <figcaption><strong>図 4:</strong> エンコーダ・デコーダモデル。</figcaption>
+        </figure>
+
+        <p>
+          オリジナルの <strong>Transformer</strong> モデル <a class="cite" href="#ref-vaswaniAttentionAllYou2017">[Vas+17]</a> は、まさにこのような構造に基づいて設計された。以下では、Transformerアーキテクチャを構成する各層の要素を順に見ていこう。
+        </p>
+
+        <h4 id="sec-encoder-layers">3.1.1 エンコーダ層</h4>
+
+        <figure id="fig-t-enc">
+          <img src="images/Transformer_encoder.svg" alt="オリジナルTransformerアーキテクチャにおけるエンコーダ層の構成図" />
+          <figcaption><strong>図 5:</strong> オリジナルTransformerアーキテクチャにおけるエンコーダ層。図中の $\bigoplus$ 記号はスキップ接続（skip connections）を表す。</figcaption>
+        </figure>
+
+        <p>
+          エンコーダは $N_L$ 層のエンコーダ層を直列に積み重ねて構成される。各エンコーダ層は、<a href="#fig-t-enc">図 5</a>のように組み合わされた以下の構成要素からなる。
+        </p>
+
+        <ol class="component-list">
+          <li>
+            <strong class="item-title">マルチヘッド自己アテンション（Multi-headed self-attention）サブ層：</strong>
+            このサブ層は、<a href="#sec-mha">第2.2節</a>で述べたマルチヘッド・アテンション機構そのものである。名称にある「<strong>自己（self）</strong>」とは、クエリ入力ベクトルとキー・バリュー入力ベクトルがいずれも同一の入力に由来すること、すなわち $X^Q = X^K = X^V$ であることを意味する。<a href="#fig-t-enc">図 5</a>では、3本の入力矢印がすべて前の層から分岐していることがこれに対応する。
+          </li>
+          <li>
+            <strong class="item-title">層正規化（Layer normalization）サブ層：</strong>
+            層への入力 $x \in \RR^d$ に対して、層正規化 <a class="cite" href="#ref-baLayerNormalization2016">[BKH16]</a> は平均 $0$・分散 $1$ のベクトル $\tilde{x} = \frac{x - \mu}{\sqrt{\sigma^2 + \epsilon}}$ を構成する。ここで $\mu = \frac{1}{d}\sum_{i=1}^d x_i$ は入力ベクトルの平均、$\sigma = \sqrt{\frac{1}{d}\sum_{i=1}^d (x_i - \mu)^2}$ は標準偏差である。出力は $y = \gamma \odot \tilde{x} + \beta$ で与えられ、$\gamma, \beta \in \RR^d$ はそれぞれゲイン（gain）およびシフト（shift）と呼ばれる学習可能なパラメータであり、出力の分散と平均を適切な値に再スケーリングする。また、$\odot$ はアダマール積（Hadamard product、要素ごとの積）を表す。
+          </li>
+          <li>
+            <strong class="item-title">フィードフォワード（Feed forward）サブ層：</strong>
+            ニューラルネットワークの基本的な構成要素であり、$y = f(Wx + b)$ を出力する。ここで $f$ は非線形関数、$W \in \RR^{d \times d'}$ はこのサブ層の重み行列、$b \in \RR^{d'}$ はバイアスベクトル、$d'$ は層の出力次元である。一般に非線形関数 $f$ には ReLU（Rectified Linear Unit）系の関数が用いられるが、近年の最先端モデル <a class="cite" href="#ref-teamGemma2Improving2024">[Tea+24]</a>, <a class="cite" href="#ref-teamGemma3Technical2025">[The25]</a>, <a class="cite" href="#ref-yangQwen3TechnicalReport2025">[Yan+25]</a>, <a class="cite" href="#ref-grattafioriLlama3Herd2024">[Gra+24]</a> ではパラメトリックな GLU（Gated Linear Unit）の変種 <a class="cite" href="#ref-shazeerGLUVariantsImprove2020">[Sha20]</a> が好んで採用されている。
+          </li>
+          <li>
+            <strong class="item-title">スキップ接続（Skip connections）：</strong>
+            <a href="#fig-t-enc">図 5</a>において各コンポーネントの下側を迂回する矢印で表されており、サブ層の出力にその入力を加算する操作である。これにより、ニューラルネットワーク全体を通じた情報の流れが保たれ、深いニューラルネットワークで生じる勾配消失問題（vanishing gradients）が緩和される。
+          </li>
+        </ol>
+
+        <h3 id="sec-decoder-layers">3.2 デコーダ層、因果・マスク付きアテンション、およびクロスアテンション</h3>
+
+        <figure id="fig-t-dec">
+          <img src="images/Transformer_decoder.svg" alt="オリジナルTransformerアーキテクチャにおけるデコーダ層の構成図" />
+          <figcaption><strong>図 6:</strong> オリジナルTransformerアーキテクチャにおけるデコーダ層。エンコーダとの主な相違点は、デコーダの状態ではなくエンコーダの最終状態からキー・バリューベクトルを構成するクロスアテンション・サブ層と、クエリベクトルが未来のトークンのキーベクトルを参照できないように制限するマスク付き因果自己アテンションである。</figcaption>
+        </figure>
+
+        <p>
+          Transformerアーキテクチャにおけるデコーダ層は、<a href="#fig-t-dec">図 6</a>に示すようにエンコーダ層と比べて2つの相違点をもつ。
+        </p>
+
+        <div class="callout">
+          <span class="callout-label">注記（正規化の位置と RMSNorm）：</span>
+          <p>
+            <a href="#fig-t-enc">図 5</a>に示した構造はオリジナルのTransformerアーキテクチャである。これに対する代替案として、アテンション・サブ層の<em>前</em>に層正規化を適用する方式（Pre-Layer Normalization）<a class="cite" href="#ref-xiongLayerNormalizationTransformer2020">[Xio+20]</a> が<a href="#fig-preln">図 7</a>に示されている。この方式は性能面ではわずかにトレードオフがあるものの、勾配消失問題を軽減し、学習を容易にする。このアーキテクチャではスキップ接続が正規化されないため、勾配が損なわれずにそのまま通過できる点に注目されたい。
+          </p>
+          <p>
+            近年では、Gemma 3 <a class="cite" href="#ref-teamGemma3Technical2025">[The25]</a> のような最先端の大規模言語モデルにおいて、Pre-Layer Normalization と Post-Layer Normalization の双方を組み合わせる手法 <a class="cite" href="#ref-kimPeriLNRevisitingLayer2025">[Kim+25]</a> も採用されている。さらに、通常の層正規化は、平均の減算（中心化）やバイアスの加算を行わず、二乗平均平方根（RMS）ノルムによる再スケーリングのみを行う、より計算コストの低い RMS正規化（RMS-Normalization）<a class="cite" href="#ref-zhangRootMeanSquare2019">[ZS19]</a> へと置き換えられることが多い。
+          </p>
+          <figure id="fig-preln">
+            <img src="images/Pre_layer_Encoder.svg" alt="Pre-Layer Normalizationを用いたエンコーダ層" />
+            <figcaption><strong>図 7:</strong> Pre-Layer Normalization を採用したエンコーダ層。</figcaption>
+          </figure>
+        </div>
+
+        <h4>マスク付きアテンションおよび因果アテンション（Masked and causal attention）</h4>
+
+        <p>
+          第1の相違点は、<strong>マスク付きアテンション（masked attention）</strong>の使用である。デコーダは新しい文をトークンごとに逐次構築していくため、ステップ $t$ のトークンを生成する自己アテンション機構は、それ以降に生成されるトークンのキー・バリューベクトルを参照することができない。したがって一貫性を保つため、後続のトークンが見えないように制限するマスクがアテンションに適用される。
+        </p>
+
+        <p>
+          より形式的には、マスク付きアテンションとは各クエリトークンが参照できるキー・バリュートークンの部分集合を制限することである。すなわち、各 $1 \le i \le N_Q$ に対してキー・バリュートークンの部分集合 $S_i \subset \llbracket 1, N_{KV} \rrbracket$ を定め、アテンション行列を次式で定義する：
+        </p>
+
+        <div class="math-display">
+          \[
+            A = \Big( \mathbf{1}_{j \in S_i} \kappa\left(Q[i,:], K[j,:]\right) \Big)_{\substack{1 \le i \le N_Q \\ 1 \le j \le N_{KV}}},
+          \]
+        </div>
+
+        <p>
+          ここで任意の集合 $E$ に対し $\mathbf{1}_E$ は集合 $E$ に対応する指示関数（indicator function）を表す。
+        </p>
+
+        <p>
+          <strong>因果自己アテンション（causal self-attention）</strong>では、文が逐次的に1トークンずつ形成され過去のトークンが固定されている以上、新しいトークンの追加が文のそれ以前の部分に影響を与えてはならない、という原則に従う。したがって、各クエリは自分自身および自分より前に定義されたトークンのみを参照すべきであり、$S_i = \{ j \in \NN \mid j \le i \}$ となる。これによりアテンション行列は
+        </p>
+
+        <div class="math-display">
+          \[
+            A = \left( \mathbf{1}_{j \le i} \kappa\left(Q[i,:], K[j,:]\right) \right)_{\substack{1 \le i \le N_Q \\ 1 \le j \le N_{KV}}}
+          \]
+        </div>
+
+        <p>
+          と表される。
+        </p>
+
+        <div class="callout">
+          <span class="callout-label">補足（マスク行列による等価表現）：</span>
+          <p>
+            これと等価に、文脈マスク（contextual mask）$M$ を
+          </p>
+          <div class="math-display">
+            \[
+              M_{ij} = \begin{cases}
+                0 & \text{if } j \in S_i, \\
+                \varnothing_\kappa & \text{otherwise}
+              \end{cases}
+            \]
+          </div>
+          <p>
+            と定義することができる（指数カーネルの場合は $\varnothing_\kappa = -\infty$）。ソフトマックス・アテンションでは、マスクされた項に $-\infty$ を割り当てることで、指数カーネル関数を通した後に確率 $0$ が付与されるようにする。このとき、マスク付きアテンションはカーネル関数を適用する前に行列 $QK^\T$ に $M$ を加算する操作とみなすことができ、
+          </p>
+          <div class="math-display">
+            \[
+              A = f_\kappa(Q K^\T + M)
+            \]
+          </div>
+          <p>
+            と書ける（原文記法では $\kappa(QK^\T + M)$）。また等価に、カーネル適用後にマスク対象の要素を $0$ に設定することもできる。集合 $S_i$ の指示関数 $\mathbf{1}_{S_i}$ を用いて $\widetilde{M}_{ij} = \mathbf{1}_{S_i}(j)$ とおけば、マスク付きアテンションは
+          </p>
+          <div class="math-display">
+            \[
+              A = f_\kappa(Q K^\T) \odot \widetilde{M}
+            \]
+          </div>
+          <p>
+            として得られる。
+          </p>
+        </div>
+
+        <h4>クロスアテンション（Cross-attention）</h4>
+
+        <p>
+          デコーダ層における第2のアーキテクチャ上の相違点は、エンコーダの出力（<a href="#fig-t-dec">図 6</a>における $E_{N_L}$）を第2のアテンション・サブ層の入力として用いる点である。これによりデコーダは、生成中の出力文を元の入力文に含まれる情報と関連づけることができる。具体的には、<a href="#fig-t-dec">図 6</a>に示されているように、エンコーダの中間状態がマルチヘッド・アテンション・サブ層のキー入力 $X^K$ およびバリュー入力 $X^V$ として用いられる。
+        </p>
+
+        <div class="callout">
+          <span class="callout-label">注記（マルチモーダルLLMへの展開）：</span>
+          <p>
+            クロスアテンション <a class="cite" href="#ref-alayracFlamingoVisualLanguage2022">[Ala+22]</a>, <a class="cite" href="#ref-rombachHighResolutionImageSynthesis2022a">[Rom+22]</a>、あるいはより一般的な共有埋め込み空間（shared embedding spaces）<a class="cite" href="#ref-kimViLTVisionandLanguageTransformer2021">[KSK21]</a>, <a class="cite" href="#ref-radfordLearningTransferableVisual2021">[Rad+21]</a> は、現代のマルチモーダル大規模言語モデルの根幹をなしている。そこではアテンションを介して、あるいは埋め込み空間における直接的な内積によって、テキストと画像の間で埋め込み部分空間が共有される。
+          </p>
+        </div>
+
+        <h3 id="sec-variants">3.3 Transformerとその派生モデル</h3>
+
+        <figure id="fig-t-arch">
+          <img src="images/Transformer_architecture.svg" alt="完全なTransformerアーキテクチャの全体図" />
+          <figcaption><strong>図 8:</strong> Transformerアーキテクチャの全体構成。</figcaption>
+        </figure>
+
+        <p>
+          <a href="#fig-t-arch">図 8</a>に示す完全なTransformerアーキテクチャは、機械翻訳タスクのために設計・学習されたものであり、いくつかの改変を経つつも今日のほとんどの大規模言語モデルの原点となっている。実際、Transformerネットワークは系列対系列（sequence-to-sequence）の翻訳には極めて適しているものの、より構造の自由度が高い問題に対してはアーキテクチャの変更が必要となる。
+        </p>
+
+        <p>
+          従来、対象タスクに応じたこれらの改変は大きく2つのグループに分類される。第1は <strong>BERT</strong>（Bidirectional Encoder Representations from Transformers）<a class="cite" href="#ref-devlinBERTPretrainingDeep2019">[Dev+19]</a>, <a class="cite" href="#ref-heDeBERTaDecodingenhancedBERT2021">[He+21]</a>, <a class="cite" href="#ref-warnerSmarterBetterFaster2024">[War+24]</a> に代表される<strong>エンコーダ専用（Encoder-only）アーキテクチャ</strong>であり、トークン分類や文分類といったテキストからの情報抽出を要するタスクに適している。第2は <strong>GPT</strong>（Generative Pre-Trained Transformers）<a class="cite" href="#ref-radfordImprovingLanguageUnderstanding">[Rad+18]</a>, <a class="cite" href="#ref-brownLanguageModelsAre2020">[Bro+20]</a>, <a class="cite" href="#ref-touvronLLaMAOpenEfficient2023">[Tou+23]</a> に代表される<strong>デコーダ専用（Decoder-only）アーキテクチャ</strong>であり、テキスト生成のための次トークン予測といった生成タスクに適している。
+        </p>
+
+        <p>
+          <a class="cite" href="#ref-radfordImprovingLanguageUnderstanding">[Rad+18]</a> によって提唱された現代的な潮流は、膨大な利用可能データを用い、テキストの固有構造の理解を要求するタスク——たとえば<a href="#fig-gpt-arch">図 9</a>の構成によるGPTアーキテクチャでの次トークン予測や、BERTでのマスク言語モデリング（masked text completion）——でモデルを事前学習（pretraining）し、得られた事前学習済み重みを初期値として、より小規模なデータセットを用いた他タスク向けに別の出力ヘッドへ差し替えてファインチューニングするというパラダイムにある。
+        </p>
+
+        <figure id="fig-gpt-arch">
+          <img src="images/GPT_architecture.svg" alt="GPTアーキテクチャの構成図" />
+          <figcaption><strong>図 9:</strong> GPTアーキテクチャの構成。</figcaption>
+        </figure>
+      </section>
+
+      <!-- Section 4 -->
+      <section id="sec-kv-cache">
+        <h2>4. KVキャッシング、圧縮、およびアテンションの最適化</h2>
+
+        <p>
+          現代のLLMにおける主要なメモリボトルネックの1つは、<strong>KVキャッシング（KV caching）</strong>と呼ばれる仕組みに起因する。アテンション機構において、末尾のトークンに対する次の出力の計算は、すべてのトークンのキーベクトルとバリューベクトルに依存する。この性質は、シングルヘッド・アテンション層の末尾トークン出力を書き下すことで明確にわかる：
+        </p>
+
+        <div class="math-display">
+          \[
+            Y[N_Q, j] = \left(Z^{-1} A V\right)[N_Q, j] = \sum_{i=1}^{N_{KV}} \frac{\kappa\left(Q[N_Q,:], K[i,:]\right)}{\sum_{\ell=1}^{N_{KV}} \kappa\left(Q[N_Q,:], K[\ell,:]\right)} V[i, j],
+          \]
+        </div>
+
+        <p>
+          ここで添字 $N_Q$ は末尾のクエリトークンに対応する。なお、アテンション機構の計算コストは $O(N_Q N_{KV} (d_{QK} + d_V))$ のオーダーであり、$d_{QK}$ や $d_V$ は通常 $N_Q, N_{KV}$ に比べて小さいことに注意する。
+        </p>
+
+        <p>
+          たとえば対話（チャット）の文脈では、クエリ・キー・バリュー項のトークン埋め込みはストリーム状に計算される——最初に第1の文が送られ、次に応答が生成され、続いて第2の文が送られる、という具合である。対話が進行する際、新しい文が来るたびにクエリ・キー・バリューベクトルを毎回再計算することもできるが、その場合は新しいトークンが現れるたびに全ベクトルを再計算する必要があるため、$N_{KV} = N_Q = N_{\text{tokens}}$ に対して全体の計算コストが $O(N_{\text{tokens}}^3 d)$ に達してしまう。
+        </p>
+
+        <p>
+          これに対する代替策として、各ステップの計算後にキーベクトルとバリューベクトルを保存しておき、次のステップで再利用することができる。上で確認した通り、一度キー・バリューベクトルが計算されれば、過去のクエリ項が以降の予測に及ぼす影響はKVベクトルを介したもののみであるため、過去のクエリ項は破棄してよい。<strong>KVキャッシング</strong>とは、各トークンのこれらキーベクトルおよびバリューベクトルをメモリ上に保持し続ける手法である。これにより、新たなトークンが1つ追加されるごとの計算コストがトークン数に対して線形となる（すなわち全体では $O(N_{\text{tokens}}^2 d)$ の計算量となり、長さ $N_Q$ の新しい文ごとには $O(N_Q N_{\text{tokens}} d)$ のコストで済む）。
+        </p>
+
+        <p>
+          もっとも、これは無償ではない。各層・各アテンションヘッドのKVベクトルをすべてキャッシュする必要があるため、このキャッシングのメモリコストは $2 N_L N_h N_{KV} d \times (\text{浮動小数点数1個あたりのビット数})$ となる。特に長文コンテキスト（long-context）を扱う場合、このメモリ消費は急速に膨大となり、実用上の制約となる。
+        </p>
+
+        <div class="callout">
+          <span class="callout-label">定義（ストリーミングアテンション）：</span>
+          <p>
+            フルアテンション（<strong>full attention</strong>）とは対照的に、クエリ入力トークンがキー・バリュー入力トークンの部分集合となっているアテンション計算を<strong>ストリーミングアテンション（streaming attention）</strong>と呼ぶ。なお、これを成立させるためには、キー・バリューベクトルの構築に過去のクエリトークンが必要となるため、キー・バリューベクトルをキャッシュしておく必要がある。
+          </p>
+        </div>
+
+        <h3 id="sec-gqa">4.1 グループ化クエリアテンション（Grouped Query Attention）</h3>
+
+        <p>
+          メモリ上のキャッシュサイズは、記憶容量と通信オーバーヘッドの双方においてボトルネックとなるため、これを緩和するための手法が開発されてきた。そのうち最も単純かつ広く普及している手法の1つが、複数のクエリヘッド間で同一のキー・バリューヘッドを共有することで、メモリ上に保持すべきベクトルのサイズを削減する方法である。これは<strong>グループ化クエリアテンション（Grouped Query Attention, GQA）</strong>と呼ばれ、すべてのクエリヘッドに対して単一のキー・バリューヘッドのみを共有する極限ケースは<strong>マルチクエリアテンション（Multi-Query Attention, MQA）</strong>と呼ばれることもある。
+        </p>
+
+        <p>
+          より低次元の埋め込み空間の利用を一般化した最近の手法として、DeepSeek によって開発された<strong>マルチヘッド潜在アテンション（Multi-Headed Latent Attention, MLA）</strong>機構 <a class="cite" href="#ref-deepseek-aiDeepSeekV2StrongEconomical2024">[Dee+24]</a> がある。以下では、この手法が本稿の枠組みにどのように位置づけられるかを見ていこう。
+        </p>
+
+        <h3 id="sec-mla">4.2 潜在アテンション（Latent Attention）</h3>
+
+        <p>
+          潜在アテンションの基本アイデアは、全ヘッド共通の低ランク潜在埋め込み（shared low-rank latent embedding）を構築し、そこから線形写像によって各ヘッドのキーベクトルとバリューベクトルを生成することにある。以下では、$X^K = X^V = X \in \RR^{N_{KV} \times d_{\text{in}}}$ および $d_{QK} = d_V = \dhead$ とおく。
+        </p>
+
+        <p>
+          マルチヘッド潜在アテンション（MLA）の定式化に踏み込む前に、通常のマルチヘッド・アテンションを振り返り、各ヘッドごとの埋め込み計算が単一の行列積として書き表せることに着目しよう：
+        </p>
+
+        <div class="math-display">
+          \[
+            \begin{aligned}
+              \mathbf{Q} &= \begin{pmatrix} Q_1 & \cdots & Q_{\Nh} \end{pmatrix} = X^Q \begin{pmatrix} W_1^Q & \cdots & W_{\Nh}^Q \end{pmatrix} \coloneq X^Q W^{\mathbf{Q}} \in \RR^{N_Q \times \Nh \dhead}, \\
+              \mathbf{K} &= \begin{pmatrix} K_1 & \cdots & K_{\Nh} \end{pmatrix} = X \begin{pmatrix} W_1^K & \cdots & W_{\Nh}^K \end{pmatrix} \coloneq X W^{\mathbf{K}} \in \RR^{N_{KV} \times \Nh \dhead}, \\
+              \mathbf{V} &= \begin{pmatrix} V_1 & \cdots & V_{\Nh} \end{pmatrix} = X \begin{pmatrix} W_1^V & \cdots & W_{\Nh}^V \end{pmatrix} \coloneq X W^{\mathbf{V}} \in \RR^{N_{KV} \times \Nh \dhead},
+            \end{aligned}
+          \]
+        </div>
+
+        <p>
+          ここで $\mathbf{Q}, \mathbf{K}, \mathbf{V}$ は各ヘッド固有のクエリ・キー・バリュー行列を列方向に連結した行列を表す。同様に、対応する重み行列の列方向連結を次のように定義する：
+        </p>
+
+        <div class="math-display">
+          \[
+            W^{\mathbf{Q}} = \begin{pmatrix} W_1^Q & \cdots & W_{\Nh}^Q \end{pmatrix} \in \RR^{d_{\text{in}} \times \Nh \dhead}, \quad
+            W^{\mathbf{K}} = \begin{pmatrix} W_1^K & \cdots & W_{\Nh}^K \end{pmatrix} \in \RR^{d_{\text{in}} \times \Nh \dhead},
+          \]
+          \[
+            W^{\mathbf{V}} = \begin{pmatrix} W_1^V & \cdots & W_{\Nh}^V \end{pmatrix} \in \RR^{d_{\text{in}} \times \Nh \dhead}.
+          \]
+        </div>
+
+        <p>
+          この定式化のもとで、潜在アテンション手法は2つの潜在部分空間（次元 $d_{L_Q}$ および $d_L \le d_{\text{in}}$）を用いて、クエリ埋め込みの低ランク分解およびキー・バリュー埋め込みの共有低ランク分解を構成する：
+        </p>
+
+        <div class="math-display">
+          \begin{equation}
+            \begin{aligned}
+              W^{\mathbf{Q}} &= W^{L_Q} W^{\mathbf{L_Q Q}} = W^{L_Q} \begin{pmatrix} W_1^{L_Q Q} & \cdots & W_{\Nh}^{L_Q Q} \end{pmatrix}, \\
+              W^{\mathbf{K}} &= W^L W^{\mathbf{LK}} = W^L \begin{pmatrix} W_1^{LK} & \cdots & W_{\Nh}^{LK} \end{pmatrix}, \\
+              W^{\mathbf{V}} &= W^L W^{\mathbf{LV}} = W^L \begin{pmatrix} W_1^{LV} & \cdots & W_{\Nh}^{LV} \end{pmatrix},
+            \end{aligned}
+            \label{eq:latent_KV}
+          \end{equation}
+        </div>
+
+        <p>
+          ここで $W^L \in \RR^{d_{\text{in}} \times d_L}$ はキーおよびバリュー埋め込みに共通の潜在部分空間への重み行列であり、任意の $1 \le h \le \Nh$ に対して $W_h^{LK} \in \RR^{d_L \times \dhead}$ および $W_h^{LV} \in \RR^{d_L \times \dhead}$ は潜在ベクトルを第 $h$ ヘッドのキー埋め込みおよびバリュー埋め込みへと写す行列である。行列 $W^{\mathbf{LK}} \in \RR^{d_L \times \Nh \dhead}$ および $W^{\mathbf{LV}} \in \RR^{d_L \times \Nh \dhead}$ はそれぞれ $\big(W_h^{LK}\big)_{1 \le h \le \Nh}$ と $\big(W_h^{LV}\big)_{1 \le h \le \Nh}$ の列方向連結である。同様に、$W^{L_Q} \in \RR^{d_{\text{in}} \times d_{L_Q}}$ はクエリ埋め込み用の潜在部分空間の重み行列であり、$W^{\mathbf{L_Q Q}}$ は潜在クエリ埋め込みをクエリ・キー共通部分空間へと戻す行列 $\big(W_h^{L_Q Q}\big)_{1 \le h \le \Nh}$ の列方向連結である。
+        </p>
+
+        <div class="callout">
+          <span class="callout-label">補足（実際の学習方法）：</span>
+          <p>
+            実務上、DeepSeek-V2 モデル <a class="cite" href="#ref-deepseek-aiDeepSeekV2StrongEconomical2024">[Dee+24]</a> においては、この潜在モデルは上記の分解を用いて既存のキー・バリュー行列から事後的に作成されるのではなく、最初から潜在表現の形のまま直接学習される。
+          </p>
+        </div>
+
+        <p>
+          このアイデアにより、$K$ と $V$ の代わりに、<em>すべてのヘッドで共有される</em>トークンあたり単一のキャッシュベクトル、すなわち潜在埋め込み $L = X W^L$ のみを保持すればよくなる。さらに、潜在表現の定式化によって、アテンション機構を書き換えることで複数の重み行列を統合（merge）することが可能になる。
+        </p>
+
+        <p>
+          第1に、各ヘッド $1 \le h \le \Nh$ において、潜在→クエリ重み $W_h^{L_Q Q}$ と潜在→キー重み $W_h^{LK}$ を統合することができ、$d_L, d_{L_Q} \lt d_{\text{in}}$ であることから計算コストが削減される。実際、式 $\eqref{eq:latent_KV}$ を用いれば次のように書き換えられる（ただし $L_Q = X^Q W^{L_Q}$）：
+        </p>
+
+        <div class="math-display">
+          \[
+            Q_h K_h^\T = L_Q W_h^{L_Q Q} {W_h^{LK}}^\T {W^L}^\T X^\T = L_Q \underbrace{W_h^{L_Q Q} {W_h^{LK}}^\T}_{W_h^{LQK} \in \RR^{d_{L_Q} \times d_L}} L^\T.
+          \]
+        </div>
+
+        <p>
+          各ヘッド $h$ で並べることにより、統合されたクエリテンソル $\left(W_h^{LQK}\right)_{1 \le h \le \Nh} \in \RR^{d_{L_Q} \times d_L \times \Nh}$ が得られる。
+        </p>
+
+        <p>
+          第2に、潜在→バリュー重み $W^{LV}$ を、ヘッド結合用の出力重み $W^O$ と統合することができる。実際、アテンション機構の出力は次のように書き換えられる：
+        </p>
+
+        <div class="math-display">
+          \[
+            Y = \operatorname{concat}_{\mathrm{col}}\left(Z_h^{-1} A_h V_h\right)_{1 \le h \le \Nh} W^O
+              = \underbrace{\operatorname{concat}_{\mathrm{col}}\left(Z_h^{-1} A_h L\right)_{1 \le h \le \Nh}}_{Y'}
+                \underbrace{\begin{pmatrix}
+                  W_1^{LV} & & 0 \\
+                  & \ddots & \\
+                  0 & & W_{\Nh}^{LV}
+                \end{pmatrix} W^O}_{W^{LO}},
+          \]
+        </div>
+
+        <p>
+          ここで $L$ はすべてのヘッドで共有されているため $h$ に依存しないことを改めて強調しておきたい。これにより、新たな潜在出力行列 $W^{LO} \in \RR^{\Nh d_L \times d_{\text{out}}}$ が得られる。
+        </p>
+
+        <p>
+          以上により、潜在アテンション機構は次のように簡略化される：
+        </p>
+
+        <div class="math-display">
+          \[
+            Y = \operatorname{concat}_{\mathrm{col}}\left(Z_h^{-1} A_h L\right)_{1 \le h \le \Nh} W^{LO},
+          \]
+        </div>
+
+        <p>
+          ここで $A_h = \exp(L_Q W_h^{LQK} L^\T)$、および $Z_h = \diag\left(\sum_{j=1}^{N_{KV}} \exp\Big( (L_Q W_h^{LQK} L^\T)[i,j] \Big)\right)_{1 \le i \le N_Q}$ である。この定式化において、保持すべきモデル重みは $W^{LO}, W^L, W^{L_Q}, W^{LQK}$ のみであり、キャッシュとしてメモリ上に保持すべきベクトルも潜在ベクトル $L$ のみで済むことに注目されたい。
+        </p>
+
+        <div class="callout">
+          <span class="callout-label">補足（位置埋め込み・RoPEとの両立とTransMLA）：</span>
+          <p>
+            位置埋め込み（positional embeddings）がない場合、上で示した低ランク分解により、潜在アテンションモデルは等価な GQA/MHA モデルの形で厳密に表現することができる。しかし実務において位置埋め込みを適用すると、この等価性は失われる。
+          </p>
+          <p>
+            この等価性の喪失は、回転位置埋め込み（Rotary Position Embeddings, RoPE）<a class="cite" href="#ref-suRoFormerEnhancedTransformer2023">[Su+23]</a> のような位置埋め込みが、古典的なアテンションでは $K$ を構築した<em>後</em>に適用されることに起因する。潜在アテンションで RoPE をそのまま適用しようとすると、位置依存の行列 $R_m \in \RR^{\dhead \times \dhead}$ を用いて次のように計算することになる：
+          </p>
+          <div class="math-display">
+            \[
+              Q_h[i,:] R_i R_j^\T K_h[j,:]^\T = \big(L_Q[i,:]\big) W_h^{L_Q Q} R_i R_j^\T {W_h^{LK}}^\T \big(L[j,:]\big)^\T.
+            \]
+          </div>
+          <p>
+            これでは行列 $W_h^{LK}$ と $W_h^{L_Q Q}$ を統合することができず、評価のたびに位置埋め込みの適用を再計算する必要が生じるため、高速化が妨げられるだけでなく追加の計算オーバーヘッドまで発生してしまう。そこで潜在アテンションにおける RoPE の変種では、キーおよびクエリベクトルに位置埋め込みを適用する「非潜在（non-latent）」部分を追加（連結）する設計をとる。これにより厳密な等価性は崩れるものの、潜在モデルの計算上の利点を維持することができる。
+          </p>
+          <p>
+            さらに近年では、事前学習済みの GQA/MHA アテンションモデルを潜在アテンションの形式へ近似的に変換する手法 <a class="cite" href="#ref-mengTransMLAMultiHeadLatent2025">[MYZ25]</a> も開発されており、DeepSeek による最適化を他のモデルにも適用できるようになっている。
+          </p>
+        </div>
+
+        <p>
+          <a href="#tab-mha-mem">表 1</a>および<a href="#tab-mla-mem">表 2</a>は、それぞれ MHA および MLA の場合にメモリへ格納する必要がある行列とキャッシュをまとめたものである。また、実際のモデル規模の例を<a href="#tab-models">表 3</a>に示す。
+        </p>
+
+        <div class="table-grid">
+          <div class="table-card" id="tab-mha-mem">
+            <table>
+              <thead>
+                <tr>
+                  <th>テンソル / 行列</th>
+                  <th>次元</th>
+                  <th>説明</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>$K$</td>
+                  <td>$\RR^{N_{KV} \times d_{QK} \times \Nh}$</td>
+                  <td rowspan="2">KVキャッシュ</td>
+                </tr>
+                <tr>
+                  <td>$V$</td>
+                  <td>$\RR^{N_{KV} \times \dhead \times \Nh}$</td>
+                </tr>
+                <tr>
+                  <td>$W^Q$</td>
+                  <td>$\RR^{d_{\text{in}} \times d_{QK} \times \Nh}$</td>
+                  <td rowspan="4">重み</td>
+                </tr>
+                <tr>
+                  <td>$W^K$</td>
+                  <td>$\RR^{d_{\text{in}} \times d_{QK} \times \Nh}$</td>
+                </tr>
+                <tr>
+                  <td>$W^V$</td>
+                  <td>$\RR^{d_{\text{in}} \times \dhead \times \Nh}$</td>
+                </tr>
+                <tr>
+                  <td>$W^O$</td>
+                  <td>$\RR^{\Nh \dhead \times d_{\text{out}}}$</td>
+                </tr>
+              </tbody>
+            </table>
+            <div class="table-caption">
+              <strong>表 1:</strong> マルチヘッド・アテンション（MHA）において保存されるテンソルおよび行列の次元。保存すべき浮動小数点数の総数は $\Nh N_{KV} (d_{QK} + \dhead) + 2 \Nh d_{\text{in}} d_{QK} + \Nh \dhead (d_{\text{in}} + d_{\text{out}})$ である。GQAモデルでは、$W^K, W^V$ およびキャッシュ項の次元における $\Nh$ を KVヘッド数に置き換える必要がある。
+            </div>
+          </div>
+
+          <div class="table-card" id="tab-mla-mem">
+            <table>
+              <thead>
+                <tr>
+                  <th>テンソル / 行列</th>
+                  <th>次元</th>
+                  <th>説明</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>$L$</td>
+                  <td>$\RR^{N_{KV} \times d_L}$</td>
+                  <td>$L$ キャッシュ</td>
+                </tr>
+                <tr>
+                  <td>$W^L$</td>
+                  <td>$\RR^{d_{\text{in}} \times d_L}$</td>
+                  <td rowspan="3">重み</td>
+                </tr>
+                <tr>
+                  <td>${W^Q}'$</td>
+                  <td>$\RR^{d_{\text{in}} \times d_L \times \Nh}$</td>
+                </tr>
+                <tr>
+                  <td>${W^O}'$</td>
+                  <td>$\RR^{\Nh d_L \times d_{\text{out}}}$</td>
+                </tr>
+              </tbody>
+            </table>
+            <div class="table-caption">
+              <strong>表 2:</strong> マルチヘッド潜在アテンション（MLA）において保存されるテンソルおよび行列の次元。保存すべき浮動小数点数の総数は $(N_{KV} \cdot d_L) + (d_{\text{in}} \cdot d_L) + \big(\Nh \cdot d_L \cdot (d_{\text{in}} + d_{\text{out}})\big)$ である。
+            </div>
+          </div>
+        </div>
+
+        <div class="table-card" id="tab-models">
+          <table>
+            <thead>
+              <tr>
+                <th>パラメータ</th>
+                <th class="num">Llama 3 70B</th>
+                <th class="num">Gemma 3 27B</th>
+                <th class="num">DeepSeek-V2</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>層数（Number of Layers）</td>
+                <td class="num">80</td>
+                <td class="num">62</td>
+                <td class="num">60</td>
+              </tr>
+              <tr>
+                <td>ヘッド数 $\Nh$</td>
+                <td class="num">64</td>
+                <td class="num">32</td>
+                <td class="num">128</td>
+              </tr>
+              <tr>
+                <td>キー・バリューヘッド数</td>
+                <td class="num">8</td>
+                <td class="num">16</td>
+                <td class="num">&mdash;</td>
+              </tr>
+              <tr>
+                <td>隠れ次元 $d_{\text{in}} = d_{\text{out}}$</td>
+                <td class="num">8,192</td>
+                <td class="num">5,376</td>
+                <td class="num">5,120</td>
+              </tr>
+              <tr>
+                <td>KV次元 $\dhead = d_{QK}$</td>
+                <td class="num">128</td>
+                <td class="num">128</td>
+                <td class="num">512 ($d_L$)</td>
+              </tr>
+            </tbody>
+          </table>
+          <div class="table-caption">
+            <strong>表 3:</strong> Llama 3 70B <a class="cite" href="#ref-grattafioriLlama3Herd2024">[Gra+24]</a>、Gemma 3 27B <a class="cite" href="#ref-teamGemma3Technical2025">[The25]</a>、および DeepSeek-V2 <a class="cite" href="#ref-deepseek-aiDeepSeekV2StrongEconomical2024">[Dee+24]</a> のモデル仕様の比較。DeepSeek-V2 は潜在アテンションを採用した Mixture-of-Experts モデルである一方、Gemma 3 と Llama 3 はグループ化クエリアテンション（GQA）モデルである。これらのモデルでは複数のアテンション機構（アテンション・ヘッド）が並列に用いられ、計算オーバーヘッドを削減するためにキー・バリュー行列が複数のヘッド間で共有されている（そのキー・バリュー行列の個数が表中の「キー・バリューヘッド数」である）。
+          </div>
+        </div>
+      </section>
+
+      <!-- Section 5 -->
+      <section id="sec-ack">
+        <h2>5. 謝辞</h2>
+        <p>
+          著者は、本稿に対する貴重なフィードバックを寄せてくれた Alice Cortinovis 氏および Laura Grigori 氏に感謝の意を表する。
+        </p>
+      </section>
+
+      <!-- References -->
+      <section id="sec-refs">
+        <h2>参考文献</h2>
+        <ul class="ref-list">
+          <li id="ref-alayracFlamingoVisualLanguage2022">
+            <span class="ref-tag">[Ala+22]</span>
+            <span>Jean-Baptiste Alayrac, Jeff Donahue, Pauline Luc, Antoine Miech, Iain Barr, et al. <span class="ref-title">Flamingo: A Visual Language Model for Few-Shot Learning</span>. arXiv preprint, 2022. <a href="https://arxiv.org/abs/2204.14198" target="_blank" rel="noopener">arXiv:2204.14198</a></span>
+          </li>
+          <li id="ref-baLayerNormalization2016">
+            <span class="ref-tag">[BKH16]</span>
+            <span>Jimmy Ba, J. Kiros, Geoffrey E. Hinton. <span class="ref-title">Layer Normalization</span>. arXiv preprint abs/1607.06450, 2016. <a href="https://arxiv.org/abs/1607.06450" target="_blank" rel="noopener">arXiv:1607.06450</a></span>
+          </li>
+          <li id="ref-brownLanguageModelsAre2020">
+            <span class="ref-tag">[Bro+20]</span>
+            <span>Tom B. Brown, Benjamin Mann, Nick Ryder, Melanie Subbiah, Jared Kaplan, et al. <span class="ref-title">Language Models Are Few-Shot Learners</span>. arXiv preprint, 2020. <a href="https://arxiv.org/abs/2005.14165" target="_blank" rel="noopener">arXiv:2005.14165</a></span>
+          </li>
+          <li id="ref-deepseek-aiDeepSeekV2StrongEconomical2024">
+            <span class="ref-tag">[Dee+24]</span>
+            <span>DeepSeek-AI, Aixin Liu, Bei Feng, Bin Wang, Bingxuan Wang, Bo Liu, et al. <span class="ref-title">DeepSeek-V2: A Strong, Economical, and Efficient Mixture-of-Experts Language Model</span>. arXiv preprint, 2024. <a href="https://arxiv.org/abs/2405.04434" target="_blank" rel="noopener">arXiv:2405.04434</a></span>
+          </li>
+          <li id="ref-devlinBERTPretrainingDeep2019">
+            <span class="ref-tag">[Dev+19]</span>
+            <span>Jacob Devlin, Ming-Wei Chang, Kenton Lee, Kristina Toutanova. <span class="ref-title">BERT: Pre-training of Deep Bidirectional Transformers for Language Understanding</span>. arXiv preprint, 2019. <a href="https://arxiv.org/abs/1810.04805" target="_blank" rel="noopener">arXiv:1810.04805</a></span>
+          </li>
+          <li id="ref-grattafioriLlama3Herd2024">
+            <span class="ref-tag">[Gra+24]</span>
+            <span>Aaron Grattafiori, Abhimanyu Dubey, Abhinav Jauhri, Abhinav Pandey, Abhishek Kadian, et al. <span class="ref-title">The Llama 3 Herd of Models</span>. arXiv preprint, 2024. <a href="https://arxiv.org/abs/2407.21783" target="_blank" rel="noopener">arXiv:2407.21783</a></span>
+          </li>
+          <li id="ref-hanStreamingAttentionApproximation2025">
+            <span class="ref-tag">[Han+25]</span>
+            <span>Insu Han, Michael Kapralov, Ekaterina Kochetkova, Kshiteej Sheth, Amir Zandieh. <span class="ref-title">Streaming Attention Approximation via Discrepancy Theory</span>. 2025. <a href="https://arxiv.org/abs/2502.07861" target="_blank" rel="noopener">arXiv:2502.07861</a></span>
+          </li>
+          <li id="ref-heDeBERTaDecodingenhancedBERT2021">
+            <span class="ref-tag">[He+21]</span>
+            <span>Pengcheng He, Xiaodong Liu, Jianfeng Gao, Weizhu Chen. <span class="ref-title">DeBERTa: Decoding-enhanced BERT with Disentangled Attention</span>. arXiv preprint, 2021. <a href="https://arxiv.org/abs/2006.03654" target="_blank" rel="noopener">arXiv:2006.03654</a></span>
+          </li>
+          <li id="ref-kimPeriLNRevisitingLayer2025">
+            <span class="ref-tag">[Kim+25]</span>
+            <span>Jeonghoon Kim, Byeongchan Lee, Cheonbok Park, Yeontaek Oh, Beomjun Kim, et al. <span class="ref-title">Peri-LN: Revisiting Normalization Layer in the Transformer Architecture</span>. Forty-second International Conference on Machine Learning (ICML), 2025.</span>
+          </li>
+          <li id="ref-kimViLTVisionandLanguageTransformer2021">
+            <span class="ref-tag">[KSK21]</span>
+            <span>Wonjae Kim, Bokyung Son, Ildoo Kim. <span class="ref-title">ViLT: Vision-and-Language Transformer Without Convolution or Region Supervision</span>. arXiv preprint, 2021. <a href="https://arxiv.org/abs/2102.03334" target="_blank" rel="noopener">arXiv:2102.03334</a></span>
+          </li>
+          <li id="ref-mengTransMLAMultiHeadLatent2025">
+            <span class="ref-tag">[MYZ25]</span>
+            <span>Fanxu Meng, Zengwei Yao, Muhan Zhang. <span class="ref-title">TransMLA: Multi-Head Latent Attention Is All You Need</span>. arXiv preprint, 2025. <a href="https://arxiv.org/abs/2502.07864" target="_blank" rel="noopener">arXiv:2502.07864</a></span>
+          </li>
+          <li id="ref-radfordImprovingLanguageUnderstanding">
+            <span class="ref-tag">[Rad+18]</span>
+            <span>Alec Radford, Karthik Narasimhan, Tim Salimans, Ilya Sutskever. <span class="ref-title">Improving Language Understanding by Generative Pre-Training</span>. OpenAI, 2018.</span>
+          </li>
+          <li id="ref-radfordLearningTransferableVisual2021">
+            <span class="ref-tag">[Rad+21]</span>
+            <span>Alec Radford, Jong Wook Kim, Chris Hallacy, Aditya Ramesh, Gabriel Goh, et al. <span class="ref-title">Learning Transferable Visual Models From Natural Language Supervision</span>. arXiv preprint, 2021. <a href="https://arxiv.org/abs/2103.00020" target="_blank" rel="noopener">arXiv:2103.00020</a></span>
+          </li>
+          <li id="ref-rombachHighResolutionImageSynthesis2022a">
+            <span class="ref-tag">[Rom+22]</span>
+            <span>Robin Rombach, Andreas Blattmann, Dominik Lorenz, Patrick Esser, Björn Ommer. <span class="ref-title">High-Resolution Image Synthesis with Latent Diffusion Models</span>. arXiv preprint, 2022. <a href="https://arxiv.org/abs/2112.10752" target="_blank" rel="noopener">arXiv:2112.10752</a></span>
+          </li>
+          <li id="ref-shazeerGLUVariantsImprove2020">
+            <span class="ref-tag">[Sha20]</span>
+            <span>Noam Shazeer. <span class="ref-title">GLU Variants Improve Transformer</span>. arXiv preprint, 2020. <a href="https://arxiv.org/abs/2002.05202" target="_blank" rel="noopener">arXiv:2002.05202</a></span>
+          </li>
+          <li id="ref-suRoFormerEnhancedTransformer2023">
+            <span class="ref-tag">[Su+23]</span>
+            <span>Jianlin Su, Yu Lu, Shengfeng Pan, Ahmed Murtadha, Bo Wen, Yunfeng Liu. <span class="ref-title">RoFormer: Enhanced Transformer with Rotary Position Embedding</span>. arXiv, 2023. <a href="https://arxiv.org/abs/2104.09864" target="_blank" rel="noopener">arXiv:2104.09864</a></span>
+          </li>
+          <li id="ref-teamGemma2Improving2024">
+            <span class="ref-tag">[Tea+24]</span>
+            <span>Gemma Team, Morgane Riviere, Shreya Pathak, Pier Giuseppe Sessa, Cassidy Hardin, et al. <span class="ref-title">Gemma 2: Improving Open Language Models at a Practical Size</span>. arXiv preprint, 2024. <a href="https://arxiv.org/abs/2408.00118" target="_blank" rel="noopener">arXiv:2408.00118</a></span>
+          </li>
+          <li id="ref-teamGemma3Technical2025">
+            <span class="ref-tag">[The25]</span>
+            <span>The Gemma 3 Team. <span class="ref-title">Gemma 3 Technical Report</span>. arXiv preprint abs/2503.19786, 2025. <a href="https://arxiv.org/abs/2503.19786" target="_blank" rel="noopener">arXiv:2503.19786</a></span>
+          </li>
+          <li id="ref-touvronLLaMAOpenEfficient2023">
+            <span class="ref-tag">[Tou+23]</span>
+            <span>Hugo Touvron, Thibaut Lavril, Gautier Izacard, Xavier Martinet, Marie-Anne Lachaux, et al. <span class="ref-title">LLaMA: Open and Efficient Foundation Language Models</span>. arXiv preprint, 2023. <a href="https://arxiv.org/abs/2302.13971" target="_blank" rel="noopener">arXiv:2302.13971</a></span>
+          </li>
+          <li id="ref-vaswaniAttentionAllYou2017">
+            <span class="ref-tag">[Vas+17]</span>
+            <span>Ashish Vaswani, Noam Shazeer, Niki Parmar, Jakob Uszkoreit, Llion Jones, Aidan N. Gomez, Łukasz Kaiser, Illia Polosukhin. <span class="ref-title">Attention is All you Need</span>. Advances in Neural Information Processing Systems (NeurIPS), 2017.</span>
+          </li>
+          <li id="ref-warnerSmarterBetterFaster2024">
+            <span class="ref-tag">[War+24]</span>
+            <span>Benjamin Warner, Antoine Chaffin, Benjamin Clavié, Orion Weller, Oskar Hallström, et al. <span class="ref-title">Smarter, Better, Faster, Longer: A Modern Bidirectional Encoder for Fast, Memory Efficient, and Long Context Finetuning and Inference</span>. arXiv preprint, 2024. <a href="https://arxiv.org/abs/2412.13663" target="_blank" rel="noopener">arXiv:2412.13663</a></span>
+          </li>
+          <li id="ref-xiongLayerNormalizationTransformer2020">
+            <span class="ref-tag">[Xio+20]</span>
+            <span>Ruibin Xiong, Yunchang Yang, Di He, Kai Zheng, Shuxin Zheng, et al. <span class="ref-title">On Layer Normalization in the Transformer Architecture</span>. Proceedings of the 37th International Conference on Machine Learning (ICML), 2020.</span>
+          </li>
+          <li id="ref-yangQwen3TechnicalReport2025">
+            <span class="ref-tag">[Yan+25]</span>
+            <span>An Yang, Anfeng Li, Baosong Yang, Beichen Zhang, Binyuan Hui, et al. <span class="ref-title">Qwen3 Technical Report</span>. arXiv preprint, 2025. <a href="https://arxiv.org/abs/2505.09388" target="_blank" rel="noopener">arXiv:2505.09388</a></span>
+          </li>
+          <li id="ref-zhangDiveDeepLearning2024">
+            <span class="ref-tag">[Zha+24]</span>
+            <span>Aston Zhang, Zachary Lipton, Mu Li, Alexander J. Smola. <span class="ref-title">Dive into Deep Learning</span>. Cambridge University Press, 2024.</span>
+          </li>
+          <li id="ref-zhangRootMeanSquare2019">
+            <span class="ref-tag">[ZS19]</span>
+            <span>Biao Zhang, Rico Sennrich. <span class="ref-title">Root Mean Square Layer Normalization</span>. Advances in Neural Information Processing Systems (NeurIPS), 2019.</span>
+          </li>
+        </ul>
+      </section>
+
+      <footer class="paper-footer">
+        Original source: Michel Fabrice Serret, <em>Understanding Transformers and Attention Mechanisms: An Introduction for Applied Mathematicians</em> (arXiv:2604.00965v1).
+      </footer>
+    </main>
+  </div>
+
+  <!-- Lightbox for zooming figures -->
+  <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="拡大図表示">
+    <img id="lightboxImg" src="" alt="" />
+  </div>
+
+  <script>
+    // Dark / Light mode toggle
+    const themeBtn = document.getElementById('themeToggle');
+    const root = document.documentElement;
+    const savedTheme = localStorage.getItem('paper-theme');
+    if (savedTheme === 'dark') {
+      root.setAttribute('data-theme', 'dark');
+      themeBtn.textContent = 'ライトモード';
+    }
+
+    themeBtn.addEventListener('click', () => {
+      const isDark = root.getAttribute('data-theme') === 'dark';
+      if (isDark) {
+        root.removeAttribute('data-theme');
+        localStorage.setItem('paper-theme', 'light');
+        themeBtn.textContent = 'ダークモード';
+      } else {
+        root.setAttribute('data-theme', 'dark');
+        localStorage.setItem('paper-theme', 'dark');
+        themeBtn.textContent = 'ライトモード';
+      }
+    });
+
+    // Click-to-zoom lightbox on figures
+    const lightbox = document.getElementById('lightbox');
+    const lightboxImg = document.getElementById('lightboxImg');
+    document.querySelectorAll('figure img').forEach(img => {
+      img.addEventListener('click', () => {
+        lightboxImg.src = img.src;
+        lightboxImg.alt = img.alt;
+        lightbox.classList.add('open');
+      });
+    });
+    lightbox.addEventListener('click', () => {
+      lightbox.classList.remove('open');
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') lightbox.classList.remove('open');
+    });
+  </script>
+</body>
+</html>
